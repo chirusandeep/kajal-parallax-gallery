@@ -44,8 +44,11 @@ def crawl_gallery():
 
     for batch in range(max_batches):
         try:
-            resp = session.post(ajax_url, data={'last_count': str(last_count)}, timeout=20)
-            resp.raise_for_status()
+            resp = None
+            for attempt in range(2):  # retry once: datacenter IPs get flaky first hits
+                resp = session.post(ajax_url, data={'last_count': str(last_count)}, timeout=20)
+                resp.raise_for_status()
+                break
 
             parser = ImageExtractor()
             parser.feed(resp.text)
@@ -88,6 +91,30 @@ def crawl_gallery():
         if img['src'] not in seen:
             seen.add(img['src'])
             unique_images.append(img)
+
+    # Fallback: some networks get an empty AJAX response; scrape the public
+    # gallery page instead so the sync still refreshes the image list.
+    if not unique_images:
+        print("AJAX crawl empty; falling back to /Gallery page")
+        try:
+            resp = session.get('https://kajalaggarwalfan.in/Gallery', timeout=20)
+            resp.raise_for_status()
+            parser = ImageExtractor()
+            parser.feed(resp.text)
+            fallback_seen = set()
+            for img in parser.images:
+                src = img['src'].replace('\\"', '').replace('\\/', '/').strip()
+                if src.startswith('//'):
+                    src = 'https:' + src
+                elif src.startswith('/'):
+                    src = 'https://kajalaggarwalfan.in' + src
+                if not any(x in src.lower() for x in ['.jpg', '.jpeg', '.png', '.webp', '.gif']):
+                    continue
+                if src not in fallback_seen:
+                    fallback_seen.add(src)
+                    unique_images.append({'src': src, 'alt': img['alt']})
+        except Exception as e:
+            print(f"Gallery fallback failed: {e}")
 
     print(f"Found {len(unique_images)} unique images")
     return unique_images
