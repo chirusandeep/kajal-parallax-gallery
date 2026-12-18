@@ -92,9 +92,11 @@ def crawl_gallery():
     print(f"Found {len(unique_images)} unique images")
     return unique_images
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
 def update_website(images):
     """Update the website HTML with new images"""
-    website_path = '/Users/chirusandeeppaleti/Desktop/sampleparallaxgallerypage/index.html'
+    website_path = os.path.join(BASE_DIR, 'index.html')
 
     # Read current HTML
     with open(website_path, 'r') as f:
@@ -133,7 +135,7 @@ def main():
         update_website(images)
 
         # Save backup
-        backup_path = f'/Users/chirusandeeppaleti/Desktop/sampleparallaxgallerypage/backup_{datetime.now().strftime("%Y%m%d_%H%M%S")}.json'
+        backup_path = os.path.join(BASE_DIR, f'backup_{datetime.now().strftime("%Y%m%d_%H%M%S")}.json')
         with open(backup_path, 'w') as f:
             json.dump({
                 'sync_date': datetime.now().isoformat(),

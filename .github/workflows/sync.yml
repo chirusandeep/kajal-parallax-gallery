@@ -1,0 +1,32 @@
+name: gallery-sync
+
+# Re-crawls the fan gallery every 24 hours and commits the refreshed
+# image list, which redeployed GitHub Pages automatically.
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install requests
+      - name: Run gallery sync
+        run: python3 sync_cron.py
+      - name: Commit updated gallery
+        run: |
+          git config user.name "gallery-sync-bot"
+          git config user.email "gallery-sync-bot@users.noreply.github.com"
+          git add index.html
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: sync gallery images"
+            git push
+          fi

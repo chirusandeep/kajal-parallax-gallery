@@ -2,7 +2,7 @@
 # Kajal Aggarwal Gallery Sync Script
 # Run this every 24 hours via cron
 
-cd /Users/chirusandeeppaleti/Desktop/sampleparallaxgallerypage
+cd "$(cd "$(dirname "$0")" && pwd)"
 
 # Log output
 echo "$(date): Starting sync..." >> sync_log.txt
