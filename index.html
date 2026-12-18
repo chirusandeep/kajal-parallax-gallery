@@ -2204,6 +2204,10 @@ const SLICE_PLAN = [{ band: 0, z: 60 }, { band: 1, z: 34 }, { band: 2, z: 8 }];
 const BOOST_SPREAD = 1.6;
 
 let previewSlices = []; // dynamic background parallax layers
+// Bumped on every open/close: async mask results apply only while their token
+// still matches, so a superseded click (or a closed preview) never paints masks
+// onto a later image. The 2.5D scene belongs to exactly one clicked image.
+let previewToken = 0;
 
 // --- identification ---------------------------------------------------------
 // Downscale the photo to a readable canvas; resolves null when the canvas
@@ -2383,21 +2387,25 @@ function applySubjectMask(url) {
   const pop = document.getElementById('lightboxPop');
   if (!pop) return;
   const echo = document.getElementById('lightboxEcho');
+  const token = ++previewToken; // this click owns the scene until the next click or close
   pop.style.webkitMaskImage = DEFAULT_MASK; // clear any stale mask while detecting
   pop.style.maskImage = DEFAULT_MASK;
   if (pop.dataset) delete pop.dataset.maskSource;
   if (echo) { echo.style.webkitMaskImage = DEFAULT_MASK; echo.style.maskImage = DEFAULT_MASK; }
   fetchMediaPipeMask(url).then((mp) => {
+    if (token !== previewToken) return; // superseded by a newer click or a close
     if (mp) {
       applyMasks(url, mp.person, mp.bands, 'mediapipe');
       return;
     }
     return browserSegmenterMask(url).then((bm) => {
+      if (token !== previewToken) return;
       if (bm) {
         applyMasks(url, bm.person, bm.bands, 'mediapipe-js');
         return;
       }
       return heuristicMasks(url).then((masks) => {
+        if (token !== previewToken) return;
         if (masks) applyMasks(url, masks[0], masks, 'heuristic');
       });
     });
@@ -2542,6 +2550,7 @@ function openLightbox(url) {
 function closeLightbox() {
   const lb = document.getElementById('lightbox');
   lb.classList.remove('active');
+  previewToken++; // invalidate any in-flight mask work for the image just closed
   // Reset cursor-driven 2.5D variables so the next open starts at rest
   ['--rx', '--ry', '--px', '--py'].forEach((v) => lb.style.removeProperty(v));
   document.body.style.overflow = '';
@@ -2895,18 +2904,28 @@ function resetPuzzleGame() { buildPuzzleGame(); }
 buildPuzzleGame();
 
 // ===== Full-page 3D animated background: floating photo cloud =====
+// Ambient canvases rest while the 2.5D preview is open or the tab is hidden:
+// the clicked image owns the screen then, and the glass cards stop re-blurring
+// over moving pixels. This is the main heat lever — everything else is capped.
+function ambientPaused() {
+  const lb = document.getElementById('lightbox');
+  return document.hidden || !!(lb && lb.classList.contains('active'));
+}
+
 (function () {
   const canvas = document.getElementById('bg3d');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const RES = 0.5; // half-res backing store: 4x less fill work, invisible on the
+                   // small floating photos (drawn at ~35% opacity)
   let W = 0, H = 0;
 
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
-    canvas.width = W * DPR; canvas.height = H * DPR;
+    canvas.width = Math.round(W * DPR * RES); canvas.height = Math.round(H * DPR * RES);
     canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.setTransform(DPR * RES, 0, 0, DPR * RES, 0, 0);
   }
   resize();
   window.addEventListener('resize', resize);
@@ -2954,7 +2973,14 @@ buildPuzzleGame();
     c.closePath();
   }
 
-  function frame() {
+  const FRAME_MS = 1000 / 30; // 30fps cap halves the CPU vs a full 60fps loop
+  let lastFrame = 0;
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (ambientPaused()) { lastFrame = now; return; } // rest: preview open or tab hidden
+    if (now - lastFrame < FRAME_MS) return;
+    lastFrame = now;
     ctx.clearRect(0, 0, W, H);
 
     // float + bounce off window edges
@@ -3017,7 +3043,6 @@ buildPuzzleGame();
       ctx.drawImage(it.im, -dw / 2, -dh / 2, dw, dh);
       ctx.restore();
     }
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 })();
@@ -3038,7 +3063,7 @@ buildPuzzleGame();
   resize();
   window.addEventListener('resize', resize);
 
-  const N = 42;
+  const N = window.innerWidth < 768 ? 24 : 42; // fewer sparks on phones
   const flies = [];
   for (let i = 0; i < N; i++) {
     flies.push({
@@ -3059,7 +3084,30 @@ buildPuzzleGame();
 
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function frame() {
+  // Pre-rendered glow sprites: blitted per firefly instead of allocating a
+  // fresh radial gradient for every spark on every frame.
+  function makeGlowSprite(col) {
+    const s = document.createElement('canvas');
+    s.width = s.height = 64;
+    const sc = s.getContext('2d');
+    const g = sc.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(' + col + ',1)');
+    g.addColorStop(1, 'rgba(' + col + ',0)');
+    sc.fillStyle = g;
+    sc.fillRect(0, 0, 64, 64);
+    return s;
+  }
+  const glowSprites = {};
+  const glowSpriteFor = (col) => (glowSprites[col] || (glowSprites[col] = makeGlowSprite(col)));
+
+  const FRAME_MS = 1000 / 30; // 30fps cap halves the CPU vs a full 60fps loop
+  let lastFrame = 0;
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (ambientPaused()) { lastFrame = now; return; } // rest: preview open or tab hidden
+    if (now - lastFrame < FRAME_MS) return;
+    lastFrame = now;
     ctx.clearRect(0, 0, W, H);
     for (const f of flies) {
       if (!reduce) {
@@ -3092,13 +3140,9 @@ buildPuzzleGame();
       const col = f.warm ? '255,205,120' : '255,255,240';
 
       const glowR = f.size * 6 * (0.6 + b);
-      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, glowR);
-      g.addColorStop(0, 'rgba(' + col + ',' + (0.5 * b) + ')');
-      g.addColorStop(1, 'rgba(' + col + ',0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, glowR, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = 0.5 * b; // sprite peaks at alpha 1, matching the old 0.5*b center
+      ctx.drawImage(glowSpriteFor(col), f.x - glowR, f.y - glowR, glowR * 2, glowR * 2);
+      ctx.globalAlpha = 1;
 
       ctx.fillStyle = 'rgba(' + col + ',' + (0.9 * b) + ')';
       ctx.beginPath();
@@ -3116,7 +3160,6 @@ buildPuzzleGame();
         ctx.stroke();
       }
     }
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 })();
