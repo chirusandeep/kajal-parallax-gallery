@@ -2973,14 +2973,9 @@ function ambientPaused() {
     c.closePath();
   }
 
-  const FRAME_MS = 1000 / 30; // 30fps cap halves the CPU vs a full 60fps loop
-  let lastFrame = 0;
-
-  function frame(now) {
+  function frame() {
     requestAnimationFrame(frame);
-    if (ambientPaused()) { lastFrame = now; return; } // rest: preview open or tab hidden
-    if (now - lastFrame < FRAME_MS) return;
-    lastFrame = now;
+    if (ambientPaused()) return; // rest: preview open or tab hidden
     ctx.clearRect(0, 0, W, H);
 
     // float + bounce off window edges
@@ -3100,14 +3095,9 @@ function ambientPaused() {
   const glowSprites = {};
   const glowSpriteFor = (col) => (glowSprites[col] || (glowSprites[col] = makeGlowSprite(col)));
 
-  const FRAME_MS = 1000 / 30; // 30fps cap halves the CPU vs a full 60fps loop
-  let lastFrame = 0;
-
-  function frame(now) {
+  function frame() {
     requestAnimationFrame(frame);
-    if (ambientPaused()) { lastFrame = now; return; } // rest: preview open or tab hidden
-    if (now - lastFrame < FRAME_MS) return;
-    lastFrame = now;
+    if (ambientPaused()) return; // rest: preview open or tab hidden
     ctx.clearRect(0, 0, W, H);
     for (const f of flies) {
       if (!reduce) {
