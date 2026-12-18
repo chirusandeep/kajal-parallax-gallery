@@ -2385,16 +2385,103 @@ function applySubjectMask(url) {
   const echo = document.getElementById('lightboxEcho');
   pop.style.webkitMaskImage = DEFAULT_MASK; // clear any stale mask while detecting
   pop.style.maskImage = DEFAULT_MASK;
+  if (pop.dataset) delete pop.dataset.maskSource;
   if (echo) { echo.style.webkitMaskImage = DEFAULT_MASK; echo.style.maskImage = DEFAULT_MASK; }
   fetchMediaPipeMask(url).then((mp) => {
     if (mp) {
       applyMasks(url, mp.person, mp.bands, 'mediapipe');
       return;
     }
-    return heuristicMasks(url).then((masks) => {
-      if (masks) applyMasks(url, masks[0], masks, 'heuristic');
+    return browserSegmenterMask(url).then((bm) => {
+      if (bm) {
+        applyMasks(url, bm.person, bm.bands, 'mediapipe-js');
+        return;
+      }
+      return heuristicMasks(url).then((masks) => {
+        if (masks) applyMasks(url, masks[0], masks, 'heuristic');
+      });
     });
   });
+}
+
+// --- in-browser MediaPipe (tasks-vision) ------------------------------------
+// Fallback for static hosting, where the Python /mask service is absent:
+// runs the same selfie segmenter in the browser and feeds the same band
+// pipeline. Loaded lazily per delegate; GPU is tried first only when WebGL is
+// present, and any delegate failure retries the other (headless browsers
+// often lack a working GL context, where the GPU graph fails at run time).
+const MEDIA_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MEDIA_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
+const jsSegmenterCache = {};
+
+function getJsSegmenter(delegate) {
+  if (!jsSegmenterCache[delegate]) {
+    jsSegmenterCache[delegate] = (async () => {
+      const vision = await import(MEDIA_CDN + '/vision_bundle.mjs');
+      const fileset = await vision.FilesetResolver.forVisionTasks(MEDIA_CDN + '/wasm');
+      return vision.ImageSegmenter.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: MEDIA_MODEL, delegate },
+        runningMode: 'IMAGE',
+        outputConfidenceMasks: true
+      });
+    })().catch((err) => { delete jsSegmenterCache[delegate]; throw err; });
+  }
+  return jsSegmenterCache[delegate];
+}
+
+function loadPhotoImage(url) {
+  return new Promise((resolve) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => resolve(im);
+    im.onerror = () => resolve(null);
+    im.src = url;
+  });
+}
+
+// Person confidence -> feathered person mask + depth bands, the same pipeline
+// the server service feeds. Null when the model or the frame yields no person.
+async function browserSegmenterMask(url) {
+  const im = await loadPhotoImage(url);
+  if (!im) return null;
+  let hasWebgl = false;
+  try {
+    const probe = document.createElement('canvas');
+    hasWebgl = !!(probe.getContext('webgl2') || probe.getContext('webgl'));
+  } catch (e) { hasWebgl = false; }
+  for (const delegate of hasWebgl ? ['GPU', 'CPU'] : ['CPU', 'GPU']) {
+    try {
+      const segmenter = await getJsSegmenter(delegate);
+      const result = segmenter.segment(im);
+      const conf = result.confidenceMasks && result.confidenceMasks[0];
+      if (!conf) continue;
+      const src = conf.getAsFloat32Array();
+      const sw = conf.width, sh = conf.height;
+      const big = document.createElement('canvas');
+      big.width = sw; big.height = sh;
+      const bctx = big.getContext('2d');
+      const imgData = bctx.createImageData(sw, sh);
+      for (let i = 0; i < sw * sh; i++) {
+        imgData.data[i * 4] = 255; imgData.data[i * 4 + 1] = 255;
+        imgData.data[i * 4 + 2] = 255;
+        imgData.data[i * 4 + 3] = Math.min(255, Math.max(0, Math.round(src[i] * 255)));
+      }
+      bctx.putImageData(imgData, 0, 0);
+      const small = document.createElement('canvas');
+      small.width = PREVIEW_W; small.height = PREVIEW_H;
+      const sctx = small.getContext('2d');
+      sctx.drawImage(big, 0, 0, PREVIEW_W, PREVIEW_H);
+      const data = sctx.getImageData(0, 0, PREVIEW_W, PREVIEW_H).data;
+      const person = new Uint8Array(PREVIEW_W * PREVIEW_H);
+      let kept = 0;
+      for (let i = 0; i < PREVIEW_W * PREVIEW_H; i++) {
+        if (data[i * 4 + 3] > 128) { person[i] = 1; kept++; }
+      }
+      if (!kept) continue;
+      return { person: small.toDataURL(), bands: bandMaskUrls(depthField(person)) };
+    } catch (e) { /* delegate failed; try the other one */ }
+  }
+  return null;
 }
 
 // Ask the Python service for MediaPipe person masks; null when unavailable.
