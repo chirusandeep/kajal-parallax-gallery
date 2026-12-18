@@ -1,0 +1,3 @@
+backup_*.json
+sync_log.txt
+.DS_Store
