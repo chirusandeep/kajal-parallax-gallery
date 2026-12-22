@@ -975,6 +975,8 @@ html.light-mode .card-title { color: #b8860b; }
 <script>
 // All 1000 crawled images from kajalaggarwalfan.in/Gallery
 const allGalleryImages = [
+  'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhnyDsHlG57_807rQ5HW8EPnOW6yi9n4kcFbklkdr9-EeVMXvAA62k7WlUjTWPeY9HcrWaQm0GES5ofex35G6Aa-ERaiYHlmA6n-J9PxydyDVty-kiUESqNPn0_2tcALk7EZV-Wibvxl-QCYDHPtqqh-8v4DizD6QHLSF94wvN0_NFidtfVhNsVFAq-xsE/s1600/1000568872.jpg',
+  'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjEQUSqXFTuwVPuKAvthzPQ2Yz-zcLObq557kKGGT7NjbSQ1x3ikHD-3FH9YpBacW_GKRcwt6FWPbMFjb1PfX5aAPjyeYd9PcInUfPmw82vtlRC8Kz1zNxE4BOCcYrMgUrhSv2vfEUPU2pRjXVYVBecPa5_qEpxPPJ-YwRAwlg_hUw3CLKi6JFTga_nZj4/s1600/1000568879.jpg',
   'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgiPTT4ylYXtx9-nPcGnXdq1lWQmE7ve1ifFIGQTmuEkO9wT8d4m4m6K2-miqVWTrwqu448wNQdvQfpw6Uvadj1kXwyt-tOYvpBOgzx3EECSB-GD0v9JzPWgzoI-v8DfwC_9XIAx4Gt12mDu7H2e5LvJDGYJKL84tBZ4xdIRCb0vKNPpIBr_82zZh5zRcY/s1600/1000568878.jpg',
   'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEgD3ryTxhHfc5cN6B25c3-ZUOWKda6qm50WOELbGgCOo6zZKUyzimwA3dj9wiuC-FLmp-svTGp_QROAkfJMi6_bBco-j7-19ULrhzTZWXvlaqr3HpoEjNSKQ3TW8dBfd4VaHGvBzj8216af8hTl63kECxYq5AztEz3E4-hAx5gjjsggmqhPrOK2NXY12ps/s1600/1000568873.jpg',
   'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEh1ySW_8STeGo6ZuClSHB1qN0PigWLOlqJmxOiJMV0qr0cfakli2uAR1YE_gMbzV05HiFU-ZbgzSXWEDyh7R9HNVX9o8A5rzrVwNfqsXfINAFF3-Mb3Pt5ypKE0PoZqHyn7sGonGI5av5LQISrHQkl5-wavA-j3wylLbTJ1nXRdiXki_Izd7U7_dUCa564/s1600/1000568874.jpg',
@@ -1973,8 +1975,6 @@ const allGalleryImages = [
   'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhwNGRuBHjeaZPFwZl0yGAVDgIuxh6lCWCO5yKeY08xx-R8vU_GjaYYvNxC48qA8p-7Z_oS9gPWtuyTWwtoCPou6Jk_QrpIe-haRo26baM3i48ZWh_FjlQUiBsGOylo-MhcoDLERT6qh47ffQgAwQ4jMS1Ibo1Ui52OMvRAjEMfQJjecI5C1lugKatc_t89/s1600/1000416655.jpg',
   'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEihT0dH0IeGSlg-VquhPWwEEIJ7XX7l9HR-aTKLJrvnMrQUw3GwZZWbkXe5jgJUYZCLEvKRxuC47QjvUsQDAvPHzIPPXfhCVqox5vC1h24Xyb-GXNpt-WP4aY5efJB3Ak0AWE2Cv2tZehmeC7DfY-R3ZvjoHkj4E9wcSvFlxiylxARiEnGhGD56kJgclra1/s1600/1000416661.jpg',
   'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEj2RlJ5fwVJHZlQviHES5ICKCySidmuKbqrmfuGr2esR8YfwqpSVhepX0ABC-gTjksI6CoPvettGbqzOkCUYarSVWeyhJ8AbvijypgwoP0EhXBGeb6RXWiEb9io_pzbAYb-Ue-ZFs2VrNQxUzAPNjg8zA9opKyEO3nMq8JifK1AYfZ1gCIi2mdNAxEKvy0s/s1600/1000413190.jpg',
-  'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEjfuoEP3p-IRN6gKlqMBTI1xinxBtWHqJKHzc5V6tSR762I9J70173zrGsHZjJl6Neoz3E0dGes-1AkXgnvElIcSpJhqGhiQZPJjyPQyLN0xjtlQCcaT5J_TOGagsvoc0lSQ_YF-yW_z2_W0NU5HjdtduqZKl_51Hunp1Vjr34sF_MEDzKRrIMDLep2A21q/s1600/1000413191.jpg',
-  'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhQ0sCN5z4-q9C_QGaONFKfqtZTVD7c8Mz21TBPD5IgzJaavacxR3Au-RH_rYr-0d1xNNfAOVNL3rR2PtSU3hm99-VY4eBsMOR0tHj8uaEIBQTiHgkEZ4zo90DJysvpST6ac_MITvBTL_NPA3LZ7MYKJNL9XkWJN3EqmBbigxbIaHAxgWcUTclckM7a7KJU/s1600/1000413195.jpg',
 ];
 
 // Shuffle function for random ordering
